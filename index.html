@@ -121,7 +121,7 @@
 
         <!-- Schedule Grid -->
         <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden mb-8">
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" id="scrollWrapper">
                 <div id="scheduleContainer" class="p-4 md:p-6 bg-white" style="min-width: max-content;">
                     <div class="text-center mb-6 sticky left-4 md:left-6">
                         <h2 class="text-2xl font-bold text-gray-800">ตารางเรียน (Class Schedule)</h2>
@@ -271,14 +271,30 @@
             toggleFormBtn.click(); 
         });
 
-        // Download Image
+        // Download Image (Fixed sticky offset bug)
         downloadBtn.addEventListener('click', async () => {
             if (classes.length === 0) return;
             
+            // 1. จำตำแหน่งที่ Scroll ไว้ และเลื่อนกลับไปทางซ้ายสุดเพื่อไม่ให้ html2canvas เพี้ยน
+            const scrollWrapper = document.getElementById('scrollWrapper');
+            const originalScrollLeft = scrollWrapper.scrollLeft;
+            scrollWrapper.scrollLeft = 0;
+
+            // 2. ลบคุณสมบัติ Sticky ชั่วคราว (ตัวการที่ทำให้หัวตารางเลื่อนตามในรูปที่เซฟ)
+            const stickyElements = scheduleContainer.querySelectorAll('.sticky');
+            stickyElements.forEach(el => {
+                el.style.setProperty('position', 'static', 'important');
+            });
+
+            // รอสักครู่ให้หน้าจออัปเดตตำแหน่งใหม่ก่อนถ่ายภาพ
+            await new Promise(resolve => setTimeout(resolve, 150));
+            
             try {
                 const canvas = await html2canvas(scheduleContainer, {
-                    scale: 2,
-                    backgroundColor: '#ffffff'
+                    scale: 2, // ความคมชัด
+                    backgroundColor: '#ffffff',
+                    scrollX: 0,
+                    scrollY: -window.scrollY
                 });
                 
                 const image = canvas.toDataURL('image/png', 1.0);
@@ -289,6 +305,12 @@
             } catch (error) {
                 console.error('Error generating image:', error);
                 alert('เกิดข้อผิดพลาดในการสร้างไฟล์รูปภาพ');
+            } finally {
+                // 3. คืนค่าเดิมกลับมาหลังจากเซฟรูปเสร็จแล้ว
+                stickyElements.forEach(el => {
+                    el.style.removeProperty('position');
+                });
+                scrollWrapper.scrollLeft = originalScrollLeft;
             }
         });
 
@@ -398,17 +420,18 @@
                 classEl.style.top = '6px';
                 classEl.style.bottom = '6px';
 
+                // ปรับบรรทัดข้อความไม่ให้โดนตัด (ใช้ whitespace-normal แทน truncate สำหรับชื่อวิชา)
                 let html = `
-                    <div class="font-bold truncate" title="${cls.courseName}">
+                    <div class="font-bold whitespace-normal" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="${cls.courseName}">
                         ${cls.courseCode ? `${cls.courseCode} ` : ''}${cls.courseName}
                     </div>
-                    <div class="text-xs opacity-90 truncate">
+                    <div class="text-[11px] opacity-90 truncate mt-0.5">
                         ${cls.startTime} - ${cls.endTime} น.
                     </div>
                 `;
                 
                 if (cls.room) {
-                    html += `<div class="text-xs font-medium mt-1 truncate">📍 ${cls.room}</div>`;
+                    html += `<div class="text-[11px] font-medium mt-0.5 truncate">📍 ${cls.room}</div>`;
                 }
 
                 html += `
