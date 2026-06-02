@@ -95,7 +95,9 @@
                     <label class="text-sm font-medium text-gray-700">เวลาเริ่ม <span class="text-red-500">*</span></label>
                     <div class="relative">
                         <svg class="w-4 h-4 absolute left-3 top-3 text-gray-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <input type="time" id="startTime" required min="08:00" max="22:00" value="08:00" class="w-full pl-9 pr-3 py-2 border rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+                        <select id="startTime" required class="w-full pl-9 pr-3 py-2 border rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                            <!-- Options will be populated by JS -->
+                        </select>
                     </div>
                 </div>
 
@@ -103,7 +105,9 @@
                     <label class="text-sm font-medium text-gray-700">เวลาสิ้นสุด <span class="text-red-500">*</span></label>
                     <div class="relative">
                         <svg class="w-4 h-4 absolute left-3 top-3 text-gray-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <input type="time" id="endTime" required min="08:00" max="22:00" value="09:30" class="w-full pl-9 pr-3 py-2 border rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+                        <select id="endTime" required class="w-full pl-9 pr-3 py-2 border rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                            <!-- Options will be populated by JS -->
+                        </select>
                     </div>
                 </div>
 
@@ -117,26 +121,28 @@
 
         <!-- Schedule Grid -->
         <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden mb-8">
-            <div id="scheduleContainer" class="p-4 md:p-6 bg-white overflow-x-auto" style="min-width: 800px;">
-                <div class="text-center mb-6">
-                    <h2 class="text-2xl font-bold text-gray-800">ตารางเรียน (Class Schedule)</h2>
-                </div>
-                
-                <div class="relative border-t border-l border-gray-200 bg-white">
-                    <!-- Header row (Days) -->
-                    <div id="scheduleHeader" class="flex border-b border-gray-200 bg-gray-50">
-                        <!-- Will be populated by JS -->
+            <div class="overflow-x-auto">
+                <div id="scheduleContainer" class="p-4 md:p-6 bg-white" style="min-width: max-content;">
+                    <div class="text-center mb-6 sticky left-4 md:left-6">
+                        <h2 class="text-2xl font-bold text-gray-800">ตารางเรียน (Class Schedule)</h2>
                     </div>
+                    
+                    <div class="relative border-t border-l border-gray-200 bg-white">
+                        <!-- Header row (Time) -->
+                        <div id="scheduleHeader" class="flex border-b border-gray-200 bg-gray-50 h-12">
+                            <!-- Will be populated by JS -->
+                        </div>
 
-                    <!-- Grid Body -->
-                    <div class="flex relative" style="height: 60rem;" id="scheduleBody">
-                        <!-- Will be populated by JS -->
+                        <!-- Grid Body (Days) -->
+                        <div class="flex flex-col relative" id="scheduleBody">
+                            <!-- Will be populated by JS -->
+                        </div>
                     </div>
-                </div>
-                
-                <div id="emptyState" class="text-center py-12 text-gray-400">
-                    <p>ยังไม่มีวิชาเรียนในตาราง</p>
-                    <p class="text-sm mt-2">คลิก "เพิ่มวิชาเรียน" ด้านบนเพื่อเริ่มต้นจัดตารางเรียนของคุณ</p>
+                    
+                    <div id="emptyState" class="text-center py-12 text-gray-400 sticky left-0 w-full">
+                        <p>ยังไม่มีวิชาเรียนในตาราง</p>
+                        <p class="text-sm mt-2">คลิก "เพิ่มวิชาเรียน" ด้านบนเพื่อเริ่มต้นจัดตารางเรียนของคุณ</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -148,6 +154,7 @@
         const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
         const THAI_DAYS = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
         const TIME_SLOTS = Array.from({ length: 15 }, (_, i) => i + 8); // 8:00 to 22:00
+        const HOUR_WIDTH = 140; // ความกว้างของ 1 ชั่วโมง (pixels)
         
         const COLORS = [
             'bg-red-200 text-red-900 border-red-300',
@@ -179,9 +186,30 @@
 
         // Initialize App
         function init() {
+            populateTimeDropdowns();
             renderGridSkeleton();
             renderClasses();
             updateUIState();
+        }
+
+        // Populate Time Dropdowns
+        function populateTimeDropdowns() {
+            const startSelect = document.getElementById('startTime');
+            const endSelect = document.getElementById('endTime');
+            let options = '';
+            
+            for (let i = 8; i <= 22; i++) {
+                const hour = i.toString().padStart(2, '0');
+                options += `<option value="${hour}:00">${hour}:00 น.</option>`;
+                if (i < 22) { // เพิ่มช่วง 30 นาที 
+                    options += `<option value="${hour}:30">${hour}:30 น.</option>`;
+                }
+            }
+            
+            startSelect.innerHTML = options;
+            endSelect.innerHTML = options;
+            startSelect.value = '08:00';
+            endSelect.value = '09:30';
         }
 
         // Toggle Form Visibility
@@ -290,62 +318,64 @@
             }
         }
 
-        // Calculate position based on time
+        // Calculate horizontal position based on time
         function getPositionStyle(startTime, endTime) {
             const startHour = parseInt(startTime.split(':')[0]);
             const startMinute = parseInt(startTime.split(':')[1]);
             const endHour = parseInt(endTime.split(':')[0]);
             const endMinute = parseInt(endTime.split(':')[1]);
 
-            const startPosition = ((startHour - 8) * 60 + startMinute) / 60;
-            const duration = ((endHour - startHour) * 60 + (endMinute - startMinute)) / 60;
+            // คำนวณตำแหน่งแนวนอน (X-axis)
+            const startPosition = ((startHour - 8) + startMinute / 60);
+            const duration = ((endHour - startHour) + (endMinute - startMinute) / 60);
 
             return {
-                top: `${startPosition * 4}rem`, // 4rem per hour
-                height: `${duration * 4}rem`,
+                left: `${startPosition * HOUR_WIDTH}px`,
+                width: `${duration * HOUR_WIDTH}px`,
             };
         }
 
         // Render Grid Skeleton (Lines and Headers)
         function renderGridSkeleton() {
-            // Header
+            // Header (Time - X Axis)
             let headerHTML = `
-                <div class="w-20 flex-shrink-0 border-r border-gray-200 p-3 flex items-center justify-center font-semibold text-gray-500 text-sm">
-                    Time
+                <div class="w-24 flex-shrink-0 border-r border-gray-200 bg-gray-50 flex items-center justify-center font-semibold text-gray-500 text-sm sticky left-0 z-20 shadow-[1px_0_0_0_#e5e7eb]">
+                    วัน / เวลา
                 </div>
+                <div class="flex relative">
             `;
-            DAYS.forEach((day, idx) => {
+            TIME_SLOTS.forEach(hour => {
                 headerHTML += `
-                    <div class="flex-1 border-r border-gray-200 p-3 text-center">
-                        <div class="font-bold text-gray-700">${THAI_DAYS[idx]}</div>
-                        <div class="text-xs text-gray-500">${day}</div>
+                    <div class="border-r border-gray-200 p-2 text-center text-xs font-medium text-gray-500 flex items-center justify-center" style="width: ${HOUR_WIDTH}px; min-width: ${HOUR_WIDTH}px">
+                        ${hour.toString().padStart(2, '0')}:00 น.
                     </div>
                 `;
             });
+            headerHTML += `</div>`;
             scheduleHeader.innerHTML = headerHTML;
 
-            // Body Times & Columns
-            let timesHTML = `<div class="w-20 flex-shrink-0 border-r border-gray-200 bg-gray-50 absolute left-0 top-0 bottom-0 z-10">`;
-            TIME_SLOTS.forEach(hour => {
-                timesHTML += `
-                    <div class="h-16 flex items-start justify-center p-1 text-xs font-medium text-gray-500 border-b border-gray-200 w-full box-border">
-                        ${hour.toString().padStart(2, '0')}:00
+            // Body (Days - Y Axis)
+            let bodyHTML = '';
+            DAYS.forEach((day, idx) => {
+                bodyHTML += `
+                    <div class="flex border-b border-gray-200 relative bg-white hover:bg-gray-50/50" style="height: 80px;">
+                        <!-- Day Label (Y Axis) -->
+                        <div class="w-24 flex-shrink-0 border-r border-gray-200 bg-gray-50 flex flex-col items-center justify-center sticky left-0 z-20 shadow-[1px_0_0_0_#e5e7eb]">
+                            <div class="font-bold text-gray-700">${THAI_DAYS[idx]}</div>
+                            <div class="text-[10px] text-gray-500 uppercase tracking-wider">${day.slice(0,3)}</div>
+                        </div>
+                        
+                        <!-- Track Container for specific day -->
+                        <div class="flex-1 relative" id="row-${day}">
+                            <!-- Vertical lines for hours -->
+                            ${TIME_SLOTS.map((hour, i) => `
+                                <div class="absolute top-0 bottom-0 border-r border-gray-100 pointer-events-none" style="width: ${HOUR_WIDTH}px; left: ${i * HOUR_WIDTH}px"></div>
+                            `).join('')}
+                        </div>
                     </div>
                 `;
             });
-            timesHTML += `</div>`;
-
-            let columnsHTML = `<div class="flex flex-1 ml-20 absolute inset-0 left-20" id="dayColumnsContainer">`;
-            DAYS.forEach(day => {
-                columnsHTML += `<div class="flex-1 border-r border-gray-100 relative" id="col-${day}">`;
-                TIME_SLOTS.forEach(hour => {
-                    columnsHTML += `<div class="h-16 border-b border-gray-100 w-full box-border"></div>`;
-                });
-                columnsHTML += `</div>`;
-            });
-            columnsHTML += `</div>`;
-
-            scheduleBody.innerHTML = timesHTML + columnsHTML;
+            scheduleBody.innerHTML = bodyHTML;
         }
 
         // Render Classes on the Grid
@@ -354,23 +384,26 @@
             document.querySelectorAll('.class-card').forEach(el => el.remove());
 
             classes.forEach(cls => {
-                const column = document.getElementById(`col-${cls.day}`);
-                if (!column) return;
+                const row = document.getElementById(`row-${cls.day}`);
+                if (!row) return;
 
                 const style = getPositionStyle(cls.startTime, cls.endTime);
                 const colorClasses = COLORS[cls.colorIndex % COLORS.length];
 
                 const classEl = document.createElement('div');
-                classEl.className = `class-card absolute w-[96%] left-[2%] rounded-md p-2 border shadow-sm text-xs md:text-sm overflow-hidden z-20 transition-all hover:z-30 hover:shadow-md group ${colorClasses}`;
-                classEl.style.top = style.top;
-                classEl.style.height = `calc(${style.height} - 4px)`;
+                // จัดตำแหน่งให้วิชาอยู่ตรงกลางของความสูงในแต่ละวัน
+                classEl.className = `class-card absolute rounded-md p-2 border shadow-sm text-xs md:text-sm overflow-hidden z-10 transition-all hover:z-30 hover:shadow-md group flex flex-col justify-center ${colorClasses}`;
+                classEl.style.left = style.left;
+                classEl.style.width = style.width;
+                classEl.style.top = '6px';
+                classEl.style.bottom = '6px';
 
                 let html = `
                     <div class="font-bold truncate" title="${cls.courseName}">
                         ${cls.courseCode ? `${cls.courseCode} ` : ''}${cls.courseName}
                     </div>
                     <div class="text-xs opacity-90 truncate">
-                        ${cls.startTime} - ${cls.endTime}
+                        ${cls.startTime} - ${cls.endTime} น.
                     </div>
                 `;
                 
@@ -390,7 +423,7 @@
                 `;
 
                 classEl.innerHTML = html;
-                column.appendChild(classEl);
+                row.appendChild(classEl);
             });
         }
 
